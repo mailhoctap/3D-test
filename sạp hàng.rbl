@@ -1,0 +1,476 @@
+-- Dan toan bo file nay vao Command Bar, nhan Enter, roi bam Play
+local old = workspace:FindFirstChild("SapTraiCay")
+if old then old:Destroy() end
+local stall = Instance.new("Model")
+stall.Name = "SapTraiCay"
+stall.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+
+local V, rgb, rng, M = Vector3.new, Color3.fromRGB, Random.new(8), Enum.Material
+local base = CFrame.new(0, 0, -50) -- vi tri sap
+local wood, mid, dark = rgb(160,106,60), rgb(120,78,45), rgb(74,46,29)
+local iron, rope, gold = rgb(55,55,63), rgb(198,166,114), rgb(190,148,62)
+local green, cream, leaf = rgb(46,120,84), rgb(240,226,188), rgb(70,135,50)
+local wick, straw = rgb(190,142,82), rgb(214,180,100)
+local parent, tag = stall, nil
+
+-- ===== HAM DUNG HINH =====
+local function make(size, cf, color, mat, shape)
+	local p = Instance.new("Part")
+	p.Shape = shape or Enum.PartType.Block
+	p.Size, p.CFrame = size, base * cf
+	p.Color, p.Material, p.Anchored = color, mat or M.SmoothPlastic, true
+	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	if tag then p:SetAttribute("A", tag) end
+	p.Parent = parent
+	return p
+end
+local function box(s, pos, c, mat) return make(s, CFrame.new(pos), c, mat) end
+local function ball(d, at, c, mat)
+	local cf = typeof(at) == "Vector3" and CFrame.new(at) or at
+	return make(Vector3.one*d, cf, c, mat, Enum.PartType.Ball)
+end
+local function oval(s, at, c, mat)
+	local p = make(s, typeof(at) == "Vector3" and CFrame.new(at) or at, c, mat)
+	local m = Instance.new("SpecialMesh")
+	m.MeshType, m.Parent = Enum.MeshType.Sphere, p
+	return p
+end
+local function rod(a, b, d, c, mat)
+	return make(V((b-a).Magnitude, d, d), CFrame.lookAt((a+b)/2, b)*CFrame.Angles(0, math.rad(90), 0), c, mat, Enum.PartType.Cylinder)
+end
+local function disc(h, d, pos, c, mat)
+	return make(V(h,d,d), CFrame.new(pos)*CFrame.Angles(0,0,math.rad(90)), c, mat, Enum.PartType.Cylinder)
+end
+local function ring(pos, r, n, size, c, mat)
+	for i = 1, n do
+		make(size, CFrame.new(pos)*CFrame.Angles(0, i/n*math.pi*2, 0)*CFrame.new(0,0,r), c, mat)
+	end
+end
+local function label(part, str, color)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face, gui.Parent = Enum.NormalId.Back, part
+	local t = Instance.new("TextLabel")
+	t.Size, t.BackgroundTransparency = UDim2.fromScale(1,1), 1
+	t.Text, t.TextScaled, t.TextColor3, t.Font, t.Parent = str, true, color or cream, Enum.Font.Antique, gui
+end
+
+local root = box(V(1,1,1), V(0,0.5,0), dark)
+root.Name, root.Transparency, root.CanCollide = "Goc", 1, false
+
+-- ===== NEN DA VA KHUNG GO =====
+for x = -8, 8, 1.6 do
+	for z = -5, 7, 1.6 do
+		local g = rng:NextInteger(110,158)
+		box(V(1.5, 0.3, 1.5), V(x, 0.05 + rng:NextNumber(0,0.07), z), rgb(g,g-6,g-14), M.Cobblestone)
+	end
+end
+for _, x in {-6, 6} do
+	for _, t in {{3.5, 8.4}, {-3.5, 10.2}} do
+		local z, h = t[1], t[2]
+		box(V(0.65, h, 0.65), V(x, h/2, z), dark, M.Wood)
+		box(V(1, 0.5, 1), V(x, 0.45, z), mid, M.Wood)
+		ball(0.8, V(x, h+0.35, z), mid, M.Wood)
+		for i = 0, 3 do box(V(0.8, 0.12, 0.8), V(x, h-1.1-i*0.17, z), rope, M.Fabric) end
+		rod(V(x, h-1.8, z), V(x - math.sign(x)*1.6, h-0.1, z), 0.3, mid, M.Wood)
+	end
+	rod(V(x, 8.2, 3.5), V(x, 10, -3.5), 0.4, dark, M.Wood)
+end
+rod(V(-6.4, 8.2, 3.5), V(6.4, 8.2, 3.5), 0.45, dark, M.Wood)
+rod(V(-6.4, 10, -3.5), V(6.4, 10, -3.5), 0.45, dark, M.Wood)
+
+-- ===== BAT CHE =====
+tag = "roof"
+local function surf(x, t)
+	local sag = math.sin(math.pi*t) * (0.45 + 0.2*math.sin(math.pi*(x+7.2)/14.4))
+	local fold = math.sin((x+7.2)/1.44*math.pi*2) * 0.07 * math.sin(math.pi*t)
+	return V(x, 10.5 - 1.9*t - sag + fold, -4 + 8.8*t)
+end
+local w = 14.4/30
+for i = 0, 29 do
+	local x = -7.2 + (i+0.5)*w
+	local c = math.floor(i/3)%2 == 0 and green or cream
+	for j = 0, 17 do
+		local a, b = surf(x, j/18), surf(x, (j+1)/18)
+		local slope = surf(x+w/2, (j+0.5)/18) - surf(x-w/2, (j+0.5)/18)
+		local look = (b - a).Unit
+		local right = (slope - look*slope:Dot(look)).Unit
+		make(V(slope.Magnitude+0.04, 0.12, (b-a).Magnitude+0.05),
+			CFrame.fromMatrix((a+b)/2, right, -look:Cross(right), -look), c, M.Fabric)
+	end
+	local h = 0.45 + 0.65*math.sin(math.pi*(i%3 + 0.5)/3)
+	local e = surf(x, 1)
+	box(V(w+0.02, h, 0.12), e - V(0, h/2, 0), c, M.Fabric)
+	box(V(w+0.03, 0.12, 0.16), e - V(0, h, 0), gold, M.Fabric)
+end
+tag = nil
+
+-- ===== QUAY =====
+box(V(11, 2.6, 2.8), V(0, 1.45, 2), mid, M.Wood)
+for i = 0, 10 do
+	box(V(0.94, 2.5, 0.2), V(-5+i, 1.45, 3.48), i%2==0 and wood or mid, M.WoodPlanks)
+end
+for _, y in {0.5, 2.4} do
+	box(V(11.2, 0.3, 0.2), V(0, y, 3.62), dark, M.Wood)
+	for x = -5, 5 do ball(0.16, V(x, y, 3.75), iron, M.Metal) end
+end
+box(V(11.5, 0.3, 3.3), V(0, 2.9, 2), dark, M.Wood)
+box(V(11, 4.25, 2), V(0, 2.125, -0.6), mid, M.WoodPlanks)
+
+-- ===== TRAI CAY =====
+local fruit = {}
+local function stem(cf, h)
+	make(V(0.06, 0.2, 0.06), cf*CFrame.new(0, h, 0), dark, M.Wood)
+	oval(V(0.3, 0.05, 0.15), cf*CFrame.new(0.14, h+0.03, 0)*CFrame.Angles(0,0,0.3), leaf)
+end
+function fruit.apple(cf)
+	ball(0.62, cf, rgb(196,30,38):Lerp(rgb(235,120,50), rng:NextNumber(0,0.35)))
+	stem(cf, 0.33)
+end
+function fruit.orange(cf)
+	ball(0.64, cf, rgb(246,136,20), M.Pebble)
+	for k = 0, 2 do
+		make(V(0.22,0.03,0.06), cf*CFrame.new(0,0.32,0)*CFrame.Angles(0, k*math.pi/3, 0), leaf)
+	end
+end
+function fruit.pear(cf)
+	local c = rgb(166,188,50)
+	oval(V(0.62,0.55,0.62), cf, c)
+	oval(V(0.4,0.52,0.4), cf*CFrame.new(0,0.25,0), c)
+	stem(cf, 0.55)
+end
+function fruit.lemon(cf)
+	local c = rgb(252,214,44)
+	local r = cf*CFrame.Angles(0, rng:NextNumber(0,3.14), 0)
+	oval(V(0.78,0.52,0.52), r, c)
+	for _, s in {-1,1} do ball(0.14, r*CFrame.new(s*0.38,0,0), c) end
+end
+function fruit.grape(cf)
+	for i = 0, 11 do
+		local row = math.floor(i/4)
+		ball(0.27, cf*CFrame.new((i%4-1.5)*(0.2-row*0.04), row*0.14-0.1, rng:NextNumber(-0.18,0.18)),
+			rgb(108,44,130):Lerp(rgb(160,90,180), rng:NextNumber()))
+	end
+	stem(cf, 0.3)
+end
+function fruit.melon(cf)
+	oval(V(0.95,0.9,1.25), cf, rgb(64,134,52))
+	for _, a in {-0.9,-0.3,0.3,0.9} do
+		oval(V(0.09,0.92,1.26), cf*CFrame.Angles(0,0,a), rgb(22,70,32))
+	end
+end
+
+local function tray(x, y, z, kind, price)
+	local cf = CFrame.new(x, y, z)*CFrame.Angles(math.rad(20), 0, 0)
+	make(V(3, 0.16, 2.2), cf, dark, M.WoodPlanks)
+	for _, s in {-1,1} do
+		for _, h in {0.18, 0.46} do
+			make(V(3, 0.2, 0.14), cf*CFrame.new(0, h, s*1.08), wood, M.Wood)
+			make(V(0.14, 0.2, 2.2), cf*CFrame.new(s*1.44, h, 0), wood, M.Wood)
+		end
+		for _, k in {-1,1} do make(V(0.2,0.68,0.2), cf*CFrame.new(s*1.44, 0.3, k*1.08), mid, M.Wood) end
+	end
+	for i = 1, 45 do
+		make(V(0.5,0.04,0.06), cf*CFrame.new(rng:NextNumber(-1.1,1.1), 0.11, rng:NextNumber(-0.8,0.8))
+			*CFrame.Angles(0, rng:NextNumber(0,6.28), 0), straw, M.Fabric)
+	end
+	local melon = kind == "melon"
+	local cols, rows = melon and 2 or 4, melon and 1 or 3
+	local sx, sz = 2.7/cols, 1.95/rows
+	for layer = 0, (melon and 0 or 1) do
+		for i = 1, cols-layer do
+			for j = 1, rows-layer do
+				fruit[kind](cf*CFrame.new((i-(cols-layer+1)/2)*sx, (melon and 0.55 or 0.4)+layer*0.45,
+					(j-(rows-layer+1)/2)*sz) * CFrame.Angles(0, rng:NextNumber(-0.5,0.5), 0))
+			end
+		end
+	end
+	label(box(V(1.1,0.55,0.08), V(x, y-0.3, z+1.22), rgb(245,232,196), M.Wood), price, dark)
+end
+tray(-3.9, 3.65, 2.1, "apple", "Táo 2")
+tray(-0.8, 3.65, 2.1, "orange", "Cam 3")
+tray(2.3, 3.65, 2.1, "pear", "Lê 2")
+tray(-3.9, 4.75, -0.5, "lemon", "Chanh 1")
+tray(-0.8, 4.75, -0.5, "grape", "Nho 4")
+tray(2.3, 4.75, -0.5, "melon", "Dưa 5")
+
+-- ===== DO TREO =====
+local function bunch(name, x, color)
+	tag = name
+	rod(V(x,8.1,3.8), V(x,5.6,3.8), 0.1, rope, M.Fabric)
+	for i = 0, 11 do
+		oval(V(0.5,0.6,0.5), V(x+(i%2)*0.36-0.18, 7.5-i*0.19, 3.8), color)
+	end
+end
+bunch("garlic", -4.8, rgb(238,230,216))
+bunch("chili", 4.8, rgb(182,32,28))
+for _, x in {-2.4, 2.4} do
+	tag = x < 0 and "banana1" or "banana2"
+	rod(V(x,8.1,3.8), V(x,7,3.8), 0.08, rope, M.Fabric)
+	for i = -2, 2 do
+		local a = V(x,7,3.8)
+		local b = a + V(i*0.3, -0.55, 0.1)
+		rod(a, b, 0.3, rgb(250,208,44))
+		rod(b, b + V(i*0.1, -0.5, 0), 0.26, rgb(250,208,44))
+		ball(0.18, b + V(i*0.1,-0.55,0), dark)
+	end
+end
+
+tag = "flag"
+local colors = {rgb(190,45,45), rgb(235,180,50), rgb(55,95,170)}
+for i = 0, 14 do
+	local x = -5.6 + i*0.8
+	local y = 7.9 - math.sin(i/14*math.pi)*0.5
+	for k = 0, 2 do
+		box(V(0.6-k*0.2,0.22,0.05), V(x, y-k*0.22, 4.1), colors[i%3+1], M.Fabric)
+	end
+end
+
+tag = "scale"
+rod(V(5.1,3,3.2), V(5.1,4.8,3.2), 0.18, gold, M.Metal).Name = "Tru"
+rod(V(4.4,4.8,3.2), V(5.8,4.8,3.2), 0.12, gold, M.Metal).Name = "Don"
+for _, x in {4.4,5.8} do
+	rod(V(x,4.8,3.2), V(x,4,3.2), 0.05, iron, M.Metal)
+	rod(V(x,3.95,3.2), V(x,4.05,3.2), 0.85, gold, M.Metal)
+end
+
+tag = "lantern"
+rod(V(7.1,7,3.5), V(7.1,6.4,3.5), 0.06, iron, M.Metal)
+for _, y in {5.3,6.4} do box(V(0.95,0.18,0.95), V(7.1,y,3.5), iron, M.Metal) end
+for _, x in {-0.36,0.36} do
+	for _, z in {-0.36,0.36} do box(V(0.08,1,0.08), V(7.1+x,5.85,3.5+z), iron, M.Metal) end
+end
+local glow = box(V(0.6,0.9,0.6), V(7.1,5.85,3.5), rgb(255,186,86), M.Neon)
+local light = Instance.new("PointLight")
+light.Color, light.Range, light.Brightness, light.Parent = glow.Color, 14, 1.5, glow
+tag = nil
+rod(V(6,7,3.5), V(7.2,7,3.5), 0.18, iron, M.Metal)
+
+-- ===== BANG HIEU =====
+box(V(4,1.3,0.2), V(0,1.45,3.82), rgb(56,38,27), M.Wood)
+label(box(V(3.8,1.1,0.1), V(0,1.45,3.95), rgb(56,38,27), M.Wood), "TRÁI CÂY")
+box(V(1.9,2.4,0.2), V(6.6,1.4,5), wood, M.Wood)
+label(box(V(1.6,2.1,0.1), V(6.6,1.4,5.14), rgb(32,36,34), M.Slate), "Táo 2\nCam 3\nLê 2\nDưa 5")
+
+for i, c in {rgb(255,170,40), rgb(90,170,255)} do
+	tag = "fly" .. i
+	for _, s in {-1,1} do
+		local wing = oval(V(0.45,0.05,0.55), V(s*0.22 + i*2 - 3, 4, 5.5), c)
+		wing.Name, wing.CanCollide = s < 0 and "L" or "R", false
+	end
+end
+tag = nil
+
+-- ===== PHIA TRUOC =====
+local front = Instance.new("Model")
+front.Name, front.Parent, parent = "PhiaTruoc", stall, nil
+parent = front
+
+box(V(10.5,0.08,3), V(0,0.27,5.4), rgb(150,48,44), M.Fabric)
+for _, z in {4.15, 6.65} do box(V(10.5,0.03,0.2), V(0,0.32,z), rgb(220,176,76), M.Fabric) end
+for i = 0, 14 do
+	for _, s in {-1,1} do box(V(0.5,0.05,0.12), V(s*5.45,0.27,4.1+i*0.19), rgb(232,212,160), M.Fabric) end
+end
+
+local bx, bz = 7.6, 2.5 -- thung go
+disc(2.5, 1.6, V(bx,1.5,bz), dark, M.Wood)
+for i = 1, 20 do
+	local turn = CFrame.new(bx,0,bz)*CFrame.Angles(0, i/20*math.pi*2, 0)
+	local c = wood:Lerp(mid, rng:NextNumber())
+	make(V(0.32,1,0.14), turn*CFrame.new(0,1.5,1.02), c, M.Wood)
+	for _, s in {-1,1} do
+		make(V(0.3,0.95,0.14), turn*CFrame.new(0,1.5+s*0.92,0.92)*CFrame.Angles(-s*0.2,0,0), c, M.Wood)
+	end
+end
+for _, b in {{0.45,0.99},{1.05,1.1},{1.95,1.1},{2.55,0.99}} do
+	ring(V(bx,b[1],bz), b[2], 24, V(0.3,0.13,0.07), iron, M.Metal)
+end
+disc(0.14, 1.75, V(bx,2.76,bz), mid, M.WoodPlanks)
+
+local function basket(x, z, r)
+	disc(0.15, r*2, V(x,0.4,z), dark, M.Wood)
+	for row = 0, 4 do
+		for i = 1, 18 do
+			local out = r + ((i+row)%2)*0.09 + row*0.03
+			make(V(r*0.38,0.21,0.12), CFrame.new(x,0.52+row*0.2,z)*CFrame.Angles(0, i/18*math.pi*2, 0)*CFrame.new(0,0,out),
+				(i+row)%2 == 0 and wick or mid, M.Wood)
+		end
+	end
+	ring(V(x,1.45,z), r+0.17, 22, V(r*0.34,0.18,0.18), wick, M.Fabric)
+end
+
+basket(-3.6, 5.3, 1.05) -- gio tao
+for layer = 0, 2 do
+	local r, n = 0.72-layer*0.3, 7-layer*3
+	for i = 1, n do
+		local a = i/n*math.pi*2 + layer
+		local pos = V(-3.6+math.cos(a)*r, 1.3+layer*0.3, 5.3+math.sin(a)*r)
+		ball(0.55, pos, rgb(198,32,38):Lerp(rgb(240,160,50), rng:NextNumber(0,0.4)))
+		box(V(0.05,0.16,0.05), pos+V(0,0.32,0), dark, M.Wood)
+	end
+end
+ball(0.55, V(-2,0.58,6.1), rgb(204,40,40))
+
+for _, s in {{-0.6,5.4,1.6},{0.8,5.9,1.05},{0.6,4.8,0.85}} do -- bi ngo
+	local x, z, d = s[1], s[2], s[3]
+	for i = 1, 5 do
+		oval(V(d*0.55,d*0.8,d), CFrame.new(x,0.3+d*0.4,z)*CFrame.Angles(0,i*math.pi/5,0),
+			rgb(232,116,24):Lerp(rgb(200,88,18), i%2))
+	end
+	make(V(d*0.13,d*0.35,d*0.13), CFrame.new(x,0.3+d*0.88,z)*CFrame.Angles(0,0,0.25), leaf, M.Wood)
+end
+
+for _, s in {{2.8,5.2,1},{4.3,5.8,0.8}} do -- chau hoa
+	local x, z, k = s[1], s[2], s[3]
+	for i = 0, 3 do disc(0.3*k, (1+i*0.18)*k, V(x,0.45*k+i*0.28*k,z), rgb(178,94,56), M.Brick) end
+	disc(0.14, 1.75*k, V(x,1.45*k,z), rgb(196,108,66))
+	for i = 1, 16 do
+		local p = V(x,1.9*k,z) + rng:NextUnitVector()*0.65*k
+		ball(0.55*k, p, leaf, M.Grass)
+		if i%2 == 0 then
+			local top = p + V(0,0.35*k,0)
+			local c = ({rgb(235,70,110), rgb(250,205,50), rgb(245,240,232)})[rng:NextInteger(1,3)]
+			for j = 1, 5 do
+				local a = j/5*math.pi*2
+				ball(0.2*k, top+V(math.cos(a)*0.16*k,0,math.sin(a)*0.16*k), c)
+			end
+			ball(0.16*k, top+V(0,0.05,0), rgb(240,160,30))
+		end
+	end
+end
+
+local sack = rgb(190,158,104) -- bao tai va gio khoai
+oval(V(2,2.2,1.9), V(-7.4,1.15,2.6), sack, M.Fabric)
+disc(0.7, 1.35, V(-7.4,1.9,2.6), sack, M.Fabric)
+ring(V(-7.4,2.25,2.6), 0.68, 20, V(0.24,0.2,0.2), rgb(208,178,122), M.Fabric)
+for i = 1, 40 do
+	local a, r = rng:NextNumber(0,6.28), rng:NextNumber(0,0.55)
+	ball(0.22, V(-7.4+math.cos(a)*r, 2.28+(0.55-r)*0.35, 2.6+math.sin(a)*r), rgb(232,192,88))
+end
+basket(-7.8, 0.6, 0.85)
+for i = 1, 14 do
+	local p = V(-7.8+rng:NextNumber(-0.5,0.5), 1.3+rng:NextNumber(0,0.3), 0.6+rng:NextNumber(-0.5,0.5))
+	oval(V(0.65,0.45,0.48), CFrame.new(p)*CFrame.Angles(0,rng:NextNumber(0,6),0), rgb(176,132,78), M.Sand)
+end
+
+-- ===== MEO =====
+local cat = Instance.new("Model")
+cat.Name, cat.Parent = "Meo", stall
+parent = cat
+local fur, white = rgb(232,146,60), rgb(248,238,220)
+oval(V(1.6,0.9,1.1), V(7.6,3.25,2.5), fur, M.Fabric).Name = "Than"
+local head = CFrame.new(7.05,3.55,2.95)
+ball(0.8, head, fur, M.Fabric)
+oval(V(0.45,0.28,0.2), head*CFrame.new(0,-0.12,0.37), white)
+ball(0.1, head*CFrame.new(0,-0.06,0.48), rgb(220,110,120))
+for _, s in {-1,1} do
+	ball(0.25, head*CFrame.new(s*0.25,0.38,0), fur, M.Fabric)
+	make(V(0.17,0.035,0.04), head*CFrame.new(s*0.18,0.08,0.39), dark)
+	oval(V(0.3,0.22,0.5), V(7.25+s*0.22,2.92,3.15), white)
+end
+for i = 1, 9 do
+	ball(0.3-i*0.01, V(8.3+math.sin(i*0.3)*0.2, 3.05-i*0.2, 2.6+i*0.04), i>7 and white or fur, M.Fabric).Name = "Duoi" .. i
+end
+
+local catScript = Instance.new("Script")
+catScript.RunContext = Enum.RunContext.Client
+catScript.Source = [==[
+local cat = script.Parent
+local body = cat:WaitForChild("Than")
+local size, tail = body.Size, {}
+for i = 1, 9 do
+	local p = cat:WaitForChild("Duoi" .. i)
+	tail[i] = {p, p.CFrame}
+end
+game:GetService("RunService").RenderStepped:Connect(function()
+	local t = os.clock()
+	body.Size = size * (1 + math.sin(t*2)*0.025)
+	for i, v in tail do
+		v[1].CFrame = v[2] + v[2].RightVector * math.sin(t*2.2 - i*0.3) * i * 0.04
+	end
+end)
+]==]
+catScript.Parent = cat
+
+-- ===== CHUYEN DONG =====
+local anim = Instance.new("Script")
+anim.Name = "ChuyenDong"
+anim.RunContext = Enum.RunContext.Client
+anim.Source = [==[
+local RunService = game:GetService("RunService")
+local stall = script.Parent
+local root = stall:WaitForChild("Goc")
+local V = Vector3.new
+local groups, light = {}, nil
+
+for _, d in stall:GetDescendants() do
+	if d:IsA("PointLight") then light = d end
+	local name = d:GetAttribute("A")
+	if name then
+		groups[name] = groups[name] or {}
+		table.insert(groups[name], {part = d, rel = root.CFrame:ToObjectSpace(d.CFrame)})
+	end
+end
+
+local function set(it, rel) it.part.CFrame = root.CFrame * rel end
+local function swing(name, point, ax, az)
+	local pivot = CFrame.new(point - V(0, 0.5, 0))
+	local move = pivot * CFrame.Angles(ax, 0, az) * pivot:Inverse()
+	for _, it in groups[name] or {} do set(it, move * it.rel) end
+end
+
+RunService.RenderStepped:Connect(function()
+	local t = os.clock()
+	local wind = 0.6 + math.clamp(math.noise(t*0.25), -0.5, 0.5)
+
+	for _, it in groups.roof or {} do
+		local p = it.rel.Position
+		local depth = math.clamp((p.Z+4)/8.8, 0, 1)
+		local y = math.sin(t*3 - p.X*0.55 + p.Z*0.5) * 0.14 * math.sin(math.pi*depth*0.9) * wind
+		local z = p.Z > 4.6 and math.sin(t*4.3 - p.X*1.2)*0.16*wind or 0
+		set(it, it.rel + V(0, y, z))
+	end
+	for _, it in groups.flag or {} do
+		local p = it.rel.Position
+		local hang = math.clamp(7.6 - p.Y, 0, 0.6)
+		set(it, it.rel + V(0, 0, math.sin(t*6 - p.X*1.4) * (0.04 + hang*0.3) * wind))
+	end
+
+	swing("garlic", V(-4.8,8.1,3.8), math.sin(t*1.7)*0.06*wind, math.sin(t*2.1)*0.08*wind)
+	swing("chili", V(4.8,8.1,3.8), math.sin(t*1.9+2)*0.06*wind, math.sin(t*2.3+1)*0.08*wind)
+	swing("banana1", V(-2.4,8.1,3.8), math.sin(t*1.5+1)*0.05*wind, math.sin(t*1.8)*0.06*wind)
+	swing("banana2", V(2.4,8.1,3.8), math.sin(t*1.6+3)*0.05*wind, math.sin(t*2+2)*0.06*wind)
+	swing("lantern", V(7.1,7,3.5), math.sin(t*1.4)*0.08*wind, math.sin(t*2)*0.14*wind)
+
+	if light then
+		light.Brightness = 1.6 + math.noise(t*7)*1.2
+		light.Range = 14 + math.noise(t*4, 5)*3
+	end
+
+	local angle = math.sin(t*1.2)*0.09
+	local top = V(5.1, 4.3, 3.2)
+	for _, it in groups.scale or {} do
+		local arm = it.rel.Position - top
+		if it.part.Name == "Don" then
+			set(it, CFrame.new(top) * CFrame.Angles(0,0,angle) * it.rel.Rotation)
+		elseif it.part.Name ~= "Tru" then
+			local side = V(math.sign(arm.X)*0.7, 0, 0)
+			set(it, it.rel + CFrame.Angles(0,0,angle):VectorToWorldSpace(side) - side)
+		end
+	end
+
+	for i = 1, 2 do
+		local s = t*(0.6 + i*0.15) + i*3
+		local pos = V(math.sin(s)*5, 4.2 + math.sin(s*2.7)*0.8, 5.5 + math.cos(s*1.6)*1.5)
+		local heading = CFrame.lookAt(pos, pos + V(math.cos(s)*5, 0, -math.sin(s*1.6)*2.4))
+		for _, it in groups["fly" .. i] or {} do
+			local side = it.part.Name == "L" and -1 or 1
+			set(it, heading * CFrame.Angles(0, 0, side*math.sin(t*18)*0.9) * CFrame.new(side*0.22, 0, 0))
+		end
+	end
+end)
+]==]
+anim.Parent = stall
+
+stall.PrimaryPart = root
+stall.Parent = workspace
+print("Da dung xong SapTraiCay")

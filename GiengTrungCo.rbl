@@ -1,0 +1,556 @@
+-- GIẾNG TRUNG CỔ (bản cuối): giếng + gió + nước. Dán vào Command Bar khi chưa bấm Play
+
+-- ===== GiengTrungCo_v4.lua =====
+do
+-- GIẾNG TRUNG CỔ: dán toàn bộ vào Command Bar của Roblox Studio rồi nhấn Enter
+local old = workspace:FindFirstChild("GiengTrungCo")
+if old then old:Destroy() end
+
+local model = Instance.new("Model")
+model.Name = "GiengTrungCo"
+local rng = Random.new(7) -- đổi số này để ra kiểu đá/ngói khác
+local V, CF, A, rad = Vector3.new, CFrame.new, CFrame.Angles, math.rad
+local rgb = Color3.fromRGB
+local M = Enum.Material
+local UP = A(0, 0, rad(90)) -- dựng đứng hình trụ
+
+local function part(name, size, cf, color, material, shape)
+	local p = Instance.new("Part")
+	p.Name, p.Anchored = name, true
+	if shape then p.Shape = shape end
+	p.Size, p.CFrame, p.Color, p.Material = size, cf, color, material
+	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	p.Parent = model
+	return p
+end
+local CYL = Enum.PartType.Cylinder
+local function pick(list) return list[rng:NextInteger(1, #list)] end
+-- khối bo tròn: ghép hộp + trụ (cạnh) + cầu (góc) rồi Union thành một
+local function rounded(name, size, r, cf, color, material)
+	r = math.min(r, size.X / 2 - 0.03, size.Y / 2 - 0.03, size.Z / 2 - 0.03)
+	local hx, hy, hz = size.X / 2 - r, size.Y / 2 - r, size.Z / 2 - r
+	local d, list = r * 2, {}
+	local function add(sz, offset, shape)
+		table.insert(list, part(name, sz, cf * offset, color, material, shape))
+	end
+	add(V(size.X, hy * 2, hz * 2), CF())
+	add(V(hx * 2, size.Y, hz * 2), CF())
+	add(V(hx * 2, hy * 2, size.Z), CF())
+	for _, a in {-1, 1} do
+		for _, b in {-1, 1} do
+			add(V(hx * 2, d, d), CF(0, a * hy, b * hz), CYL)
+			add(V(hy * 2, d, d), CF(a * hx, 0, b * hz) * UP, CYL)
+			add(V(hz * 2, d, d), CF(a * hx, b * hy, 0) * A(0, rad(90), 0), CYL)
+			for _, c in {-1, 1} do
+				add(V(d, d, d), CF(a * hx, b * hy, c * hz), Enum.PartType.Ball)
+			end
+		end
+	end
+	local first = table.remove(list, 1)
+	local ok, union = pcall(first.UnionAsync, first, list)
+	if not ok then return end -- nếu Union lỗi thì giữ nguyên các Part rời
+	union.Name, union.Anchored, union.UsePartColor = name, true, true
+	union.Color, union.SmoothingAngle = color, 60
+	union.Parent = model
+	first:Destroy()
+	for _, p in list do p:Destroy() end
+end
+
+local function beam(a, b, t, color) -- thanh gỗ nối 2 điểm
+	return rounded("Go", V(t, t, (b - a).Magnitude), t * 0.3, CFrame.lookAt((a + b) / 2, b), color, M.Wood)
+end
+
+local STONE = {rgb(128,128,122), rgb(145,143,134), rgb(112,114,108), rgb(120,125,104)}
+local WOOD = rgb(133,96,62)
+local DARK = rgb(88,62,42)
+local ROPE = rgb(176,145,96)
+
+-- Nền đất
+part("Dat", V(0.6, 28, 28), CF(0, -0.3, 0) * UP, rgb(121,88,60), M.Ground, CYL)
+
+-- Thành giếng: đá xếp sát nhau, phía trong có lớp vữa lấp khe
+-- rêu: mỗi mảng là nhiều đốm dẹt chồng lên nhau, bám sát mặt đá
+local MOSS = {rgb(84,112,42), rgb(103,130,48), rgb(68,94,38), rgb(128,142,58)}
+local function moss(cf, rx, ry, count) -- cf nằm trên mặt đá, trục Z hướng ra ngoài
+	for _ = 1, count do
+		local d = rng:NextNumber(0.1, 0.34)
+		local p = part("Reu", V(d, d * rng:NextNumber(0.6, 1), 0.07),
+			cf * CF(rng:NextNumber(-rx, rx), rng:NextNumber(-ry, ry), rng:NextNumber(-0.015, 0.012))
+			* A(0, 0, rng:NextNumber(0, 6)), pick(MOSS), M.Grass)
+		p.CanCollide = false
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = p
+	end
+end
+local function ring(y, h, radius, depth, count, offset)
+	local widths, total = {}, 0
+	for i = 1, count do
+		widths[i] = rng:NextNumber(0.85, 1.15)
+		total += widths[i]
+	end
+	local ang = offset / count * math.pi * 2
+	for i = 1, count do
+		local step = widths[i] / total * math.pi * 2
+		ang += step / 2
+		-- bề rộng tính ở gần mép ngoài nên mặt ngoài không bị hở hình nêm
+		local w = 2 * (radius + depth * 0.3) * math.tan(step / 2) - 0.03
+		local sh = h - rng:NextNumber(0.01, 0.06)
+		local dp = depth + rng:NextNumber(-0.08, 0.1)
+		rounded("Da", V(w, sh, dp), rng:NextNumber(0.13, 0.19),
+			A(0, ang, 0) * CF(0, y + sh / 2, radius), pick(STONE), M.Slate)
+		local stone = A(0, ang, 0) * CF(0, y + sh / 2, radius)
+		local d = dp / 2 -- mặt ngoài của viên đá
+		if rng:NextNumber() < (y < 2 and 0.85 or 0.5) then -- càng gần đất càng nhiều rêu
+			local low = rng:NextNumber() < 0.6
+			moss(stone * CF(rng:NextNumber(-w / 4, w / 4), low and -sh * 0.25 or sh * 0.25, d),
+				w * 0.22, sh * 0.14, rng:NextInteger(8, 16))
+		end
+		if y > 5 and rng:NextNumber() < 0.7 then -- rêu trên mặt thành giếng
+			moss(stone * CF(rng:NextNumber(-w / 4, w / 4), sh / 2, rng:NextNumber(-0.4, 0.4)) * A(rad(-90), 0, 0),
+				w * 0.25, 0.3, rng:NextInteger(10, 20))
+		end
+		ang += step / 2
+	end
+end
+local function mortar(y0, y1, radius, thick)
+	for i = 1, 40 do
+		local a = i / 40 * math.pi * 2
+		part("Vua", V(2 * math.pi * radius / 40 + 0.1, y1 - y0 - (i % 2) * 0.01, thick),
+			A(0, a, 0) * CF(0, (y0 + y1) / 2, radius), rgb(92,86,74), M.Concrete)
+	end
+end
+mortar(0, 0.85, 5.1, 1.1)
+mortar(0.85, 5.8, 4.35, 0.7)
+ring(0, 1.1, 5.15, 1.6, 17, 0)
+for layer = 0, 3 do
+	ring(1.1 + layer, 1, 4.4, 1.2, 14, (layer % 2) * 0.5 + layer * 0.07)
+end
+ring(5.1, 1.25, 4.45, 1.6, 12, 0.25)
+part("Nuoc", V(0.2, 8, 8), CF(0, 0.2, 0) * UP, rgb(25,40,45), M.Glass, CYL)
+
+-- Cột gỗ
+for _, sx in {-1, 1} do
+	rounded("Cot", V(1, 13, 1.1), 0.18, CF(sx * 4.9, 6.5, 0), WOOD, M.Wood)
+	beam(V(sx * 4.7, 10.3, 0), V(sx * 3.3, 12.4, 0), 0.5, WOOD)
+end
+
+-- Mái ngói
+local top, rise, depth = 15.8, 3.2, 3.8
+local len = math.sqrt(rise ^ 2 + depth ^ 2)
+local TILE = {rgb(125,105,88), rgb(150,100,65), rgb(108,103,94), rgb(175,115,55), rgb(135,120,100)}
+-- khuôn ngói: đầu dưới (+Z) bo hai góc, Union thành một viên
+local function makeTile(w)
+	local L, T, c = 1.15, 0.16, math.min(0.22, w / 2 - 0.05)
+	local gw = w - 0.04
+	local col = TILE[1]
+	local list = {
+		part("Ngoi", V(gw, T, L - c), CF(0, 0, -c / 2), col, M.Slate),
+		part("Ngoi", V(gw - 2 * c, T, c), CF(0, 0, L / 2 - c / 2), col, M.Slate),
+	}
+	for _, a in {-1, 1} do
+		table.insert(list, part("Ngoi", V(T, 2 * c, 2 * c), CF(a * (gw / 2 - c), 0, L / 2 - c) * UP, col, M.Slate, CYL))
+	end
+	local first = table.remove(list, 1)
+	local ok, union = pcall(first.UnionAsync, first, list)
+	if ok then
+		union.Name, union.Anchored, union.UsePartColor = "Ngoi", true, true
+		union.Parent = model
+		first:Destroy()
+		for _, p in list do p:Destroy() end
+		return union
+	end
+	local group = Instance.new("Model") -- dự phòng nếu Union lỗi
+	group.Name = "Ngoi"
+	first.Parent = group
+	for _, p in list do p.Parent = group end
+	group.WorldPivot = CF()
+	group.Parent = model
+	return group
+end
+local WIDTHS = {0.55, 0.8, 0.95, 1.05}
+local templates = {}
+for i, w in WIDTHS do
+	templates[i] = makeTile(w)
+	templates[i].Parent = nil
+end
+for _, s in {-1, 1} do
+	local down = V(0, -rise, s * depth).Unit
+	local n = V(0, depth, s * rise).Unit
+	local function onRoof(x, dist, lift)
+		return CFrame.fromMatrix(V(x, top, 0) + down * dist + n * lift, V(1, 0, 0), n)
+	end
+	part("LotMai", V(10.8, 0.2, len), onRoof(0, len / 2, -0.1), DARK, M.WoodPlanks)
+	-- mỗi hàng lợp kín từ đầu này sang đầu kia, hàng trên đè lên hàng dưới
+	for row = 0, 6 do
+		local x = -5.3
+		local first = true
+		while x < 5.29 do
+			local k = rng:NextInteger(1, #WIDTHS)
+			if first and row % 2 == 1 then k = 1 end -- so le mạch ngói
+			first = false
+			local w = WIDTHS[k]
+			local tile
+			if x + w > 5.3 - 0.5 then
+				w = 5.3 - x
+				tile = makeTile(w)
+			else
+				tile = templates[k]:Clone()
+			end
+			local cf = onRoof(x + w / 2, 0.5 + row * 0.68 + rng:NextNumber(-0.04, 0.04), 0.2)
+				* A(-s * rad(9), rad(rng:NextNumber(-1.5, 1.5)), 0)
+			-- ở mái sau phải quay viên ngói để đầu bo chúc xuống
+			if s == -1 then cf *= A(0, math.pi, 0) end
+			local c = pick(TILE)
+			local t = rng:NextNumber(0.88, 1.1)
+			local color = Color3.new(math.min(c.R * t, 1), math.min(c.G * t, 1), math.min(c.B * t, 1))
+			if tile:IsA("Model") then
+				tile:PivotTo(cf)
+				for _, p in tile:GetChildren() do p.Color = color end
+			else
+				tile.CFrame, tile.Color = cf, color
+				if tile:IsA("UnionOperation") then tile.UsePartColor = true end
+			end
+			tile.Parent = model
+			x += w
+		end
+	end
+	for _, sx in {-1, 1} do
+		rounded("Vien", V(0.6, 0.7, len + 0.3), 0.16, onRoof(sx * 5.6, len / 2, 0.15), WOOD, M.Wood)
+	end
+end
+rounded("Noc", V(12.4, 0.6, 0.8), 0.18, CF(0, top + 0.35, 0), WOOD, M.Wood)
+for _, sx in {-1, 1} do
+	beam(V(sx * 4.9, top - rise - 0.1, -3.4), V(sx * 4.9, top - rise - 0.1, 3.4), 0.55, WOOD)
+	beam(V(sx * 4.9, 12.8, 0), V(sx * 4.9, top, 0), 0.7, WOOD)
+end
+
+-- Trục quay, dây thừng, tay quay, xô nước
+local IRON = rgb(62,58,54)
+local ROPE2 = rgb(150,118,74)
+local function rod(a, b, d, color, material)
+	return part("Thanh", V((b - a).Magnitude, d, d), CFrame.lookAt((a + b) / 2, b) * A(0, rad(90), 0),
+		color, material, CYL)
+end
+local function path(points, d, color, material)
+	for i = 1, #points - 1 do
+		rod(points[i], points[i + 1], d, color, material)
+		part("Khop", V(d, d, d), CF(points[i + 1]), color, material, Enum.PartType.Ball)
+	end
+end
+local Y = 9.4
+rod(V(-6.1, Y, 0), V(6.1, Y, 0), 0.42, DARK, M.Wood)
+rod(V(-1.35, Y, 0), V(1.35, Y, 0), 0.75, WOOD, M.Wood) -- tang cuốn
+-- dây quấn quanh tang: một đường xoắn liền
+local coil = {}
+for i = 0, 180 do
+	local t = i / 180
+	local a = t * 11 * math.pi * 2
+	table.insert(coil, V(-1.1 + 2.2 * t, Y + 0.44 * math.cos(a), 0.44 * math.sin(a)))
+end
+path(coil, 0.19, ROPE, M.Fabric)
+-- dây thả xuống: hai sợi bện vào nhau
+for k = 0, 1 do
+	local strand = {}
+	for i = 0, 24 do
+		local t = i / 24
+		local a = t * 5 * math.pi * 2 + k * math.pi
+		table.insert(strand, V(0.055 * math.cos(a), 8.6 + (Y - 0.4 - 8.6) * t, 0.055 * math.sin(a)))
+	end
+	path(strand, 0.12, k == 0 and ROPE or ROPE2, M.Fabric)
+end
+for i = 0, 2 do -- nút buộc
+	rod(V(0, 8.42 + i * 0.09, 0), V(0, 8.5 + i * 0.09, 0), 0.34 - i * 0.04, ROPE2, M.Fabric)
+end
+-- tay quay hai bên: vòng sắt, cần gỗ, tay nắm
+for _, sx in {-1, 1} do
+	rod(V(sx * 5.4, Y, 0), V(sx * 5.55, Y, 0), 0.7, IRON, M.Metal)
+	rod(V(sx * 6.05, Y, 0), V(sx * 6.35, Y, 0), 0.55, IRON, M.Metal)
+	local y2 = Y - sx * 1.7
+	rounded("CanQuay", V(0.3, 2.05, 0.42), 0.12, CF(sx * 6.2, (Y + y2) / 2, 0), WOOD, M.Wood)
+	rod(V(sx * 6.05, y2, 0), V(sx * 7.75, y2, 0), 0.2, IRON, M.Metal)
+	rod(V(sx * 6.45, y2, 0), V(sx * 7.6, y2, 0), 0.4, DARK, M.Wood)
+	for _, x in {6.45, 7.6} do
+		rod(V(sx * (x - 0.05), y2, 0), V(sx * (x + 0.05), y2, 0), 0.48, IRON, M.Metal)
+	end
+	for _, y in {Y, y2} do
+		part("Chot", V(0.22, 0.22, 0.22), CF(sx * 6.37, y, 0), IRON, M.Metal, Enum.PartType.Ball)
+	end
+end
+-- xô: 18 thanh gỗ loe dần lên, lòng rỗng, đai sắt có đinh
+local bottom, H, r0, r1 = 5.55, 1.9, 0.78, 1
+local lean = math.atan((r1 - r0) / H)
+local N = 18
+for i = 1, N do
+	local a = i / N * math.pi * 2
+	local rm = (r0 + r1) / 2
+	rounded("ThanhXo", V(2 * math.pi * rm / N + 0.01, H + (i % 3) * 0.02, 0.14), 0.04,
+		CF(0, bottom + H / 2, 0) * A(0, a, 0) * CF(0, 0, rm) * A(lean, 0, 0),
+		pick({rgb(137,97,60), rgb(120,83,52), rgb(150,110,70)}), M.WoodPlanks)
+end
+rod(V(0, bottom + 0.1, 0), V(0, bottom + 0.25, 0), r0 * 2, DARK, M.Wood)
+local water = rod(V(0, bottom + 1.45, 0), V(0, bottom + 1.5, 0), 1.75, rgb(52,92,104), M.Glass)
+water.Transparency = 0.25
+for _, h in {0.3, 1.6} do
+	local r = r0 + (r1 - r0) * h / H + 0.09
+	for i = 1, 32 do
+		local a = i / 32 * math.pi * 2
+		part("Dai", V(2 * math.pi * r / 32 + 0.02, 0.17, 0.07),
+			CF(0, bottom + h, 0) * A(0, a, 0) * CF(0, 0, r) * A(lean, 0, 0), IRON, M.Metal)
+		if i % 4 == 0 then
+			part("Dinh", V(0.09, 0.09, 0.09), CF(0, bottom + h, 0) * A(0, a, 0) * CF(0, 0, r + 0.05),
+				rgb(105,98,90), M.Metal, Enum.PartType.Ball)
+		end
+	end
+end
+-- quai xô cong bằng sắt và hai tai gắn quai
+local bail = {}
+for i = 0, 20 do
+	local a = i / 20 * math.pi
+	table.insert(bail, V(1.05 * math.cos(a), bottom + 1.75 + 1.1 * math.sin(a), 0))
+end
+path(bail, 0.11, IRON, M.Metal)
+for _, sx in {-1, 1} do
+	rounded("TaiQuai", V(0.16, 0.5, 0.32), 0.05, CF(sx * 1.03, bottom + 1.7, 0), IRON, M.Metal)
+end
+
+-- Thùng gỗ: lõi tối, ván rời, khung, thanh chéo và đinh
+local PLANK = {rgb(128,91,58), rgb(114,80,51), rgb(140,101,66), rgb(103,73,48)}
+local function crate(x, y, z, sx, sy, sz, turn)
+	local base = CF(x, y + sy / 2, z) * A(0, rad(turn), 0)
+	part("Loi", V(sx - 0.24, sy - 0.12, sz - 0.24), base, rgb(45,31,20), M.Wood)
+	local function face(cf, w) -- một mặt bên, +Z hướng ra ngoài
+		local n = 4
+		local ph = (sy - 0.04) / n
+		for i = 1, n do
+			rounded("Van", V(w - 0.1, ph - 0.05, 0.12), 0.035,
+				cf * CF(0, -sy / 2 + (i - 0.5) * ph, -0.07), pick(PLANK), M.WoodPlanks)
+		end
+		for _, a in {-1, 1} do
+			rounded("Nep", V(w - 0.44, 0.22, 0.14), 0.045, cf * CF(0, a * (sy / 2 - 0.11), 0.01), DARK, M.Wood)
+		end
+		local iw, ih = w - 0.5, sy - 0.46
+		rounded("Cheo", V(math.sqrt(iw * iw + ih * ih) - 0.15, 0.19, 0.09), 0.03,
+			cf * CF(0, 0, -0.01) * A(0, 0, math.atan2(ih, iw)), DARK, M.Wood)
+	end
+	for i = 0, 3 do
+		local half, w = (i % 2 == 0) and sz / 2 or sx / 2, (i % 2 == 0) and sx or sz
+		face(base * A(0, i * math.pi / 2, 0) * CF(0, 0, half), w)
+	end
+	for _, a in {-1, 1} do
+		for _, b in {-1, 1} do
+			local corner = base * CF(a * (sx / 2 - 0.1), 0, b * (sz / 2 - 0.1))
+			rounded("TruGoc", V(0.26, sy + 0.04, 0.26), 0.06, corner, DARK, M.Wood)
+		end
+	end
+	local n = 5
+	local pw = (sx - 0.1) / n
+	for i = 1, n do
+		rounded("Nap", V(pw - 0.05, 0.14, sz - 0.1), 0.035,
+			base * CF(-sx / 2 + 0.05 + (i - 0.5) * pw, sy / 2 - 0.05, 0), pick(PLANK), M.WoodPlanks)
+	end
+	for _, a in {-1, 1} do
+		for _, b in {-1, 1} do
+			for _, face in {-1, 1} do
+				part("Dinh", V(0.1, 0.1, 0.1), base * CF(a * (sx / 2 - 0.3), b * (sy / 2 - 0.11), face * (sz / 2 + 0.08)),
+					rgb(55,52,50), M.Metal, Enum.PartType.Ball)
+			end
+		end
+	end
+end
+crate(-7.7, 0, 0.8, 2.8, 1.65, 2.4, 8)
+crate(-7.6, 1.68, 0.75, 2.5, 1.45, 2.2, -7)
+crate(-7.5, 3.16, 0.8, 2.1, 1.2, 1.9, 12)
+
+-- Đá cuội, cỏ, hoa
+local function spot(minR, maxR)
+	local a, r = rng:NextNumber(0, math.pi * 2), rng:NextNumber(minR, maxR)
+	return V(math.cos(a) * r, 0, math.sin(a) * r)
+end
+for _ = 1, 45 do
+	local s = rng:NextNumber(0.4, 1.3)
+	local rock = part("Cuoi", V(s, s * 0.5, s * 0.8), CF(spot(7, 13)) * A(0, rng:NextNumber(0, 6), 0), pick(STONE), M.Slate)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = rock
+end
+for _ = 1, 60 do
+	local base = spot(6.5, 12.5)
+	for _ = 1, 5 do
+		local h = rng:NextNumber(0.4, 1)
+		part("Co", V(0.08, h, 0.08), CF(base + V(rng:NextNumber(-0.3, 0.3), h / 2, rng:NextNumber(-0.3, 0.3)))
+			* A(rad(rng:NextNumber(-25, 25)), 0, rad(rng:NextNumber(-25, 25))), rgb(128,135,62), M.Grass)
+	end
+	if rng:NextNumber() < 0.4 then
+		part("Hoa", V(0.3, 0.3, 0.3), CF(base + V(0, 0.8, 0)), pick({rgb(240,210,70), rgb(220,110,160), rgb(235,235,225)}),
+			M.SmoothPlastic, Enum.PartType.Ball)
+	end
+end
+
+model.Parent = workspace
+-- ánh sáng chiều cho ấm và có bóng đổ
+local Lighting = game:GetService("Lighting")
+Lighting.ClockTime = 15.5
+Lighting.GlobalShadows = true
+print("Đã tạo xong giếng!")
+
+end
+
+-- ===== GanAnimation_sua_loi.lua =====
+do
+-- Dán vào Command Bar (chưa bấm Play): gắn animation vào trong model giếng
+local model = workspace:FindFirstChild("GiengTrungCo")
+assert(model, "Chưa có giếng, hãy chạy GiengTrungCo_v4 trước")
+
+local folder = game:GetService("StarterPlayer"):WaitForChild("StarterPlayerScripts")
+for _, parent in {folder, model} do
+	local old = parent:FindFirstChild("GiengGioThoi")
+	if old then old:Destroy() end
+end
+for _, sc in game:GetService("ServerScriptService"):GetDescendants() do
+	if sc:IsA("Script") and sc.Source:find("GiengTrungCo") and sc.Source:find("DayKeo") then
+		sc.Enabled = false
+	end
+end
+
+local wind = Instance.new("Script")
+wind.Name = "GiengGioThoi"
+wind.RunContext = Enum.RunContext.Client
+wind.Source = [==[
+-- Script nằm trong model giếng, RunContext = Client
+local RunService = game:GetService("RunService")
+local model = script.Parent
+
+local UP = CFrame.Angles(0, 0, math.rad(90))
+local origin = model:WaitForChild("Nuoc").CFrame * (CFrame.new(0, 0.2, 0) * UP):Inverse()
+
+local WIND = 1 -- độ mạnh của gió: 0.5 nhẹ hơn, 2 mạnh hơn
+
+local bucket, plants = {}, {}
+local function add(p)
+	if not p:IsA("BasePart") then return end
+	local cf = origin:ToObjectSpace(p.CFrame)
+	if p.Name == "Co" or p.Name == "Hoa" then
+		-- điểm gốc sát đất: cỏ nghiêng quanh gốc, hoa đi theo cỏ
+		local base = p.Name == "Co" and (cf * CFrame.new(0, -p.Size.Y / 2, 0)).Position
+			or Vector3.new(cf.X, 0, cf.Z)
+		table.insert(plants, {p, cf, base})
+		return
+	end
+	local x, y, z = math.abs(cf.X), cf.Y, math.abs(cf.Z)
+	local isBucket = x < 1.4 and z < 1.4 and y > 5.4 and y < 8.75
+	local isRope = x < 0.1 and z < 0.1 and y >= 8.75 and y < 9.05 and p.Size.Y < 0.15
+	if isBucket or isRope then
+		table.insert(bucket, {p, cf})
+	end
+end
+for _, p in model:GetDescendants() do add(p) end
+model.DescendantAdded:Connect(add) -- phòng khi part tải vào sau
+
+local pivot = CFrame.new(0, 9.05, 0) -- chỗ dây rời tang cuốn
+RunService.RenderStepped:Connect(function()
+	-- lấy lại vị trí giếng mỗi khung hình, để xô và cỏ luôn đi theo khi dời model
+	origin = model.Nuoc.CFrame * (CFrame.new(0, 0.2, 0) * UP):Inverse()
+	local t = os.clock()
+	local gust = 0.7 + 0.3 * math.sin(t * 0.45) * math.sin(t * 0.17 + 1) -- gió lúc mạnh lúc yếu
+
+	local swingX = math.rad(2.5) * WIND * gust * math.sin(t * 1.7)
+	local swingZ = math.rad(3.5) * WIND * gust * math.sin(t * 1.7 + 1.3)
+	local turn = math.rad(5) * WIND * math.sin(t * 0.6) -- xô xoay nhẹ quanh dây
+	local swing = pivot * CFrame.Angles(swingX, turn, swingZ) * pivot:Inverse()
+	for _, item in bucket do
+		item[1].CFrame = origin * swing * item[2]
+	end
+
+	for _, item in plants do
+		local base = item[3]
+		local wave = t * 2.2 - (base.X + base.Z * 0.5) * 0.45 -- sóng gió lướt qua bãi cỏ
+		local bend = math.rad(7) * WIND * gust * (0.4 + math.sin(wave))
+		local flutter = math.rad(2) * WIND * math.sin(t * 5 + base.X * 3 + base.Z * 2)
+		local root = CFrame.new(base)
+		local sway = root * CFrame.Angles(flutter, 0, -bend) * root:Inverse()
+		item[1].CFrame = origin * sway * item[2]
+	end
+end)
+]==]
+wind.Parent = model
+print("Đã gắn animation vào model giếng!")
+
+end
+
+-- ===== ThemNuoc.lua =====
+do
+-- Dán vào Command Bar khi chưa bấm Play: thêm nước và gợn sóng vào giếng đang có
+local model = workspace:FindFirstChild("GiengTrungCo")
+assert(model, "Chưa có giếng, hãy chạy Gieng_HoanChinh trước")
+for _, name in {"NuocSong", "GiengNuoc"} do
+	local old = model:FindFirstChild(name)
+	if old then old:Destroy() end
+end
+
+local UP = CFrame.Angles(0, 0, math.rad(90))
+local origin = model.Nuoc.CFrame * (CFrame.new(0, 0.2, 0) * UP):Inverse()
+
+local folder = Instance.new("Folder")
+folder.Name = "NuocSong"
+folder.Parent = model
+local function part(name, size, cf, color, material)
+	local p = Instance.new("Part")
+	p.Name, p.Size, p.CFrame, p.Color, p.Material = name, size, origin * cf, color, material
+	p.Anchored, p.CanCollide, p.CastShadow = true, false, false
+	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	p.Parent = folder
+	return p
+end
+
+local water = part("MatNuoc", Vector3.new(0.2, 8, 8), CFrame.new(0, 2.5, 0) * UP,
+	Color3.fromRGB(38, 105, 122), Enum.Material.Glass)
+water.Shape = Enum.PartType.Cylinder
+water.Transparency, water.Reflectance = 0.2, 0.15
+
+for ring = 1, 3 do
+	for i = 1, 36 do
+		local p = part("Song" .. ring, Vector3.new(0.2, 0.03, 0.07), CFrame.new(0, 2.63, 0),
+			Color3.fromRGB(170, 220, 228), Enum.Material.SmoothPlastic)
+		p.Transparency = 1
+		p:SetAttribute("Goc", i / 36 * math.pi * 2)
+		p:SetAttribute("Vong", ring)
+	end
+end
+
+local script_ = Instance.new("Script")
+script_.Name = "GiengNuoc"
+script_.RunContext = Enum.RunContext.Client
+script_.Source = [==[
+local RunService = game:GetService("RunService")
+local model = script.Parent
+local nuoc = model:WaitForChild("Nuoc")
+local folder = model:WaitForChild("NuocSong")
+local water = folder:WaitForChild("MatNuoc")
+local UP = CFrame.Angles(0, 0, math.rad(90))
+
+RunService.RenderStepped:Connect(function()
+	local origin = nuoc.CFrame * (CFrame.new(0, 0.2, 0) * UP):Inverse()
+	local t = os.clock()
+	local y = 2.5 + 0.05 * math.sin(t * 1.3) -- mặt nước dập dềnh
+	water.CFrame = origin * CFrame.new(0, y, 0) * UP
+	water.Reflectance = 0.15 + 0.05 * math.sin(t * 0.9)
+
+	for _, p in folder:GetChildren() do
+		local ring = p:GetAttribute("Vong")
+		if ring then
+			local a = p:GetAttribute("Goc")
+			local k = (t * 0.22 + ring / 3) % 1 -- 0: vừa xuất hiện, 1: tan hết
+			local r = 0.3 + k * 3.3
+			local wobble = 0.05 * math.sin(a * 5 + t * 2)
+			p.Size = Vector3.new(2 * math.pi * r / 36, 0.03, 0.07)
+			p.CFrame = origin * CFrame.new(0, y + 0.12, 0) * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, r + wobble)
+			p.Transparency = 1 - 0.45 * math.sin(k * math.pi)
+		end
+	end
+end)
+]==]
+script_.Parent = model
+print("Đã thêm nước vào giếng!")
+
+end
